@@ -29,9 +29,17 @@ class ReaderState:
 class AqiRead:
     """A raw read from an AQI device."""
 
-    pmtwofive: float
-    pmten: float
+    pmtwofive: float | None = None
+    pmten: float | None = None
+    ground_level_ozone: float | None = None
+    carbon_monoxide: float | None = None
+    sulfur_dioxide: float | None = None
+    nitrogen_dioxide: float | None = None
 
+
+class ReaderException(Exception):
+    """Exception raised when reading an AQI device."""
+    pass
 
 class Reader(Protocol):
     """Protocol for a reader.

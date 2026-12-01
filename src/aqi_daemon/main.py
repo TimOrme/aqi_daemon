@@ -4,7 +4,7 @@ import time
 import schedule
 
 from aqi_daemon.config import get_config_from_env, Config
-from aqi_daemon.read import Reader, AqiRead
+from aqi_daemon.read import Reader, AqiRead, ReaderException
 from aqi_daemon.read.mock import MockReader
 from aqi_daemon.read.novapm import OpinionatedReader
 from aqi_daemon.reporter import Reporter, ReadReport
@@ -33,7 +33,7 @@ def build_reader(conf: Config, reporter: Reporter) -> Reader:
     Uses LRU cache to simulate a singleton.
     """
     if conf.reader_type == "MOCK":
-        return MockReader()
+        return MockReader(lambda x: reporter.report_status(x))
     elif conf.reader_type == "NOVAPM":
         return OpinionatedReader(
                 ser_dev=conf.usb_path,
@@ -51,11 +51,16 @@ def read_from_device(reader: Reader, reporter: Reporter) -> None:
 
     try:
         # Set the approximate time of the next read
-        LOG.info("Reading...")
         result = reader.read()
+        LOG.info("Read from device: %s", result)
         reporter.report_read(ReadReport(pmten=result.pmten, pmtwofive=result.pmtwofive))
+    except ReaderException as e:
+        LOG.error("Failed to read from device: %s", e)
+        reporter.report_error(e)
     except Exception as e:
-        reporter.report_error("Failed to retrieve data from reader", e)
+        # This indicates a fully unexpected bug in AQI daemon.  Log a full stack trace.
+        LOG.exception(e)
+        reporter.report_error(e)
 
 
 def start():
@@ -72,9 +77,15 @@ def start():
     reader = build_reader(config, reporter)
     LOG.info("Configured reader.")
 
+    LOG.info("Registering device with reporter...")
+    device_id = reporter.register_device("TEST")
+    LOG.info("Registered device with ID %s", device_id)
+
     schedule.every(config.poll_frequency_sec).seconds.do(lambda: read_from_device(reader, reporter))
     LOG.info("Beginning polling every %s seconds", config.poll_frequency_sec)
 
+    # Fire off an initial read
+    read_from_device(reader, reporter)
 
     while True:
         schedule.run_pending()

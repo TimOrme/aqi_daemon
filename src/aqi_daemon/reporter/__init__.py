@@ -27,5 +27,5 @@ class Reporter(Protocol):
     def report_status(self, status: ReaderStatus):
         pass
 
-    def report_error(self, msg: str, error: Exception):
+    def report_error(self, error: Exception):
         pass
