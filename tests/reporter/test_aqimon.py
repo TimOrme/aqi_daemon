@@ -24,10 +24,8 @@ def test_register_device_fails():
 
     mock_session.post.return_value = mock_response
 
-    with pytest.raises(Exception) as e:
+    with pytest.raises(Exception, match="Failed to register"):
         AqiMonReporter(url="http://test.com", device_name="TEST", session=mock_session)
-
-        assert e.value == "Failed to register"
 
 
 def test_report_read():
