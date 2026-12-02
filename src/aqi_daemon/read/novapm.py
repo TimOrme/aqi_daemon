@@ -28,7 +28,9 @@ class OpinionatedReader:
         if isinstance(ser_dev, str):
             ser_dev = serial.Serial(ser_dev, timeout=2)
 
-        self.reader = SDS011QueryReader(ser_dev=ser_dev, send_command_sleep=command_wait_time)
+        self.reader = SDS011QueryReader(
+            ser_dev=ser_dev, send_command_sleep=command_wait_time
+        )
 
         self.on_status_change = on_status_change
 
@@ -58,7 +60,9 @@ class OpinionatedReader:
                 pm10_reads.append(result.pm10)
             self.reader.sleep()
             self.state = ReaderState(ReaderStatus.IDLE, None)
-            return AqiRead(pmtwofive=round(mean(pm25_reads), 2), pmten=round(mean(pm10_reads), 2))
+            return AqiRead(
+                pmtwofive=round(mean(pm25_reads), 2), pmten=round(mean(pm10_reads), 2)
+            )
         except Exception as e:
             self.state = ReaderState(ReaderStatus.ERRORING, e)
             self.reader.sleep()

@@ -39,13 +39,16 @@ class AqiRead:
 
 class ReaderException(Exception):
     """Exception raised when reading an AQI device."""
+
     pass
+
 
 class Reader(Protocol):
     """Protocol for a reader.
 
     Hypothetically could be implemented for any number of devices.
     """
+
     def read(self) -> AqiRead:
         """Read from the device."""
         pass

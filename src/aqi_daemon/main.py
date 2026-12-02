@@ -1,6 +1,7 @@
 import sys
 import time
 
+import requests
 import schedule
 
 from aqi_daemon.config import get_config_from_env, Config
@@ -27,6 +28,7 @@ class ReportingReader:
         except Exception as e:
             self.reporter.report_error("Failed to retrieve data from reader", e)
 
+
 def build_reader(conf: Config, reporter: Reporter) -> Reader:
     """Retrieve the reader class.
 
@@ -36,18 +38,19 @@ def build_reader(conf: Config, reporter: Reporter) -> Reader:
         return MockReader(lambda x: reporter.report_status(x))
     elif conf.reader_type == "NOVAPM":
         return OpinionatedReader(
-                ser_dev=conf.usb_path,
-                on_status_change=lambda x: reporter.report_status(x),
-                warm_up_secs=conf.warm_up_sec,
-                iterations=conf.sample_count_per_read,
-                sleep_time=conf.sleep_sec_between_reads,
-                command_wait_time=conf.command_wait_time,
+            ser_dev=conf.usb_path,
+            on_status_change=lambda x: reporter.report_status(x),
+            warm_up_secs=conf.warm_up_sec,
+            iterations=conf.sample_count_per_read,
+            sleep_time=conf.sleep_sec_between_reads,
+            command_wait_time=conf.command_wait_time,
         )
     else:
         raise Exception("Invalid reader type specified")
 
+
 def read_from_device(reader: Reader, reporter: Reporter) -> None:
-    "Background cron task to read from the device."""
+    "Background cron task to read from the device."
 
     try:
         # Set the approximate time of the next read
@@ -71,22 +74,22 @@ def start():
     if config.aqimon_url is None:
         sys.exit("You must set an aqimon URL.")
 
-    reporter = AqiMonReporter(url=config.aqimon_url)
-    LOG.info("Configured reporter at %s", config.aqimon_url)
+    with requests.Session() as s:
+        reporter = AqiMonReporter(url=config.aqimon_url, device_name="TEST", session=s)
+        LOG.info("Configured reporter at %s", config.aqimon_url)
+        LOG.info("Registered device with ID %s", reporter.device_id)
 
-    reader = build_reader(config, reporter)
-    LOG.info("Configured reader.")
+        reader = build_reader(config, reporter)
+        LOG.info("Configured reader.")
 
-    LOG.info("Registering device with reporter...")
-    device_id = reporter.register_device("TEST")
-    LOG.info("Registered device with ID %s", device_id)
+        schedule.every(config.poll_frequency_sec).seconds.do(
+            lambda: read_from_device(reader, reporter)
+        )
+        LOG.info("Beginning polling every %s seconds", config.poll_frequency_sec)
 
-    schedule.every(config.poll_frequency_sec).seconds.do(lambda: read_from_device(reader, reporter))
-    LOG.info("Beginning polling every %s seconds", config.poll_frequency_sec)
+        # Fire off an initial read
+        read_from_device(reader, reporter)
 
-    # Fire off an initial read
-    read_from_device(reader, reporter)
-
-    while True:
-        schedule.run_pending()
-        time.sleep(1)
+        while True:
+            schedule.run_pending()
+            time.sleep(1)
