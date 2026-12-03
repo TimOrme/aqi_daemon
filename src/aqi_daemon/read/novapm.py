@@ -5,7 +5,7 @@ https://www.amazon.com/SDS011-Quality-Detection-Conditioning-Monitor/dp/B07FSDMR
 
 import time
 
-from . import AqiRead, ReaderState, ReaderStatus
+from . import AqiRead, ReaderStatus, ReaderException
 import serial
 from typing import Union, Callable
 from sds011lib import SDS011QueryReader
@@ -17,20 +17,17 @@ class OpinionatedReader:
 
     def __init__(
         self,
-        ser_dev: Union[str, serial.Serial],
+        reader: SDS011QueryReader,
         on_status_change: Callable[[ReaderStatus], None],
         warm_up_secs: int = 15,
         iterations: int = 5,
         sleep_time: int = 3,
-        command_wait_time: int = 15,
     ):
         """Create the device."""
-        if isinstance(ser_dev, str):
-            ser_dev = serial.Serial(ser_dev, timeout=2)
+        #if isinstance(ser_dev, str):
+        #    ser_dev = serial.Serial(ser_dev, timeout=2)
 
-        self.reader = SDS011QueryReader(
-            ser_dev=ser_dev, send_command_sleep=command_wait_time
-        )
+        self.reader = reader
 
         self.on_status_change = on_status_change
 
@@ -42,15 +39,15 @@ class OpinionatedReader:
         self.iterations = iterations
         self.sleep_time = sleep_time
 
-        self.state = ReaderState(ReaderStatus.IDLE, None)
+        self._change_state(ReaderStatus.IDLE)
 
     def read(self) -> AqiRead:
         """Read from the device."""
         try:
             self.reader.wake()
-            self.state = ReaderState(ReaderStatus.WARM_UP, None)
+            self._change_state(ReaderStatus.WARM_UP)
             time.sleep(self.warm_up_secs)
-            self.state = ReaderState(ReaderStatus.READING, None)
+            self._change_state(ReaderStatus.READING)
             pm25_reads = []
             pm10_reads = []
             for x in range(0, self.iterations):
@@ -59,19 +56,13 @@ class OpinionatedReader:
                 pm25_reads.append(result.pm25)
                 pm10_reads.append(result.pm10)
             self.reader.sleep()
-            self.state = ReaderState(ReaderStatus.IDLE, None)
+            self._change_state(ReaderStatus.IDLE)
             return AqiRead(
                 pmtwofive=round(mean(pm25_reads), 2), pmten=round(mean(pm10_reads), 2)
             )
         except Exception as e:
-            self.state = ReaderState(ReaderStatus.ERRORING, e)
             self.reader.sleep()
-            raise e
+            raise ReaderException(e)
 
-    def get_state(self) -> ReaderState:
-        """Get the current state of the reader."""
-        return self.state
-
-    def _change_state(self, status: ReaderStatus, exception: Exception | None) -> None:
-        self.state = ReaderState(status, exception)
+    def _change_state(self, status: ReaderStatus) -> None:
         self.on_status_change(status)

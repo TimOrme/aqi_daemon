@@ -3,6 +3,7 @@ import time
 
 import requests
 import schedule
+from sds011lib import SDS011QueryReader
 
 from aqi_daemon.config import get_config_from_env, Config
 from aqi_daemon.read import Reader, AqiRead, ReaderException
@@ -38,12 +39,11 @@ def build_reader(conf: Config, reporter: Reporter) -> Reader:
         return MockReader(lambda x: reporter.report_status(x))
     elif conf.reader_type == "NOVAPM":
         return OpinionatedReader(
-            ser_dev=conf.usb_path,
+            reader=SDS011QueryReader(ser_dev=conf.usb_path, send_command_sleep=conf.command_wait_time),
             on_status_change=lambda x: reporter.report_status(x),
             warm_up_secs=conf.warm_up_sec,
             iterations=conf.sample_count_per_read,
             sleep_time=conf.sleep_sec_between_reads,
-            command_wait_time=conf.command_wait_time,
         )
     else:
         raise Exception("Invalid reader type specified")

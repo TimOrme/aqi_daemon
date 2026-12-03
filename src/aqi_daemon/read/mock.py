@@ -4,11 +4,10 @@ Useful for testing locally, when you don't have a real reader available.
 """
 
 import random
-import logging
 import time
 from typing import Callable
 
-from . import AqiRead, ReaderState, ReaderStatus, ReaderException
+from . import AqiRead, ReaderStatus, ReaderException
 
 
 class MockException(ReaderException):
@@ -27,7 +26,7 @@ class MockReader:
     ):
         """Create a mock reader."""
         self.on_status_change = on_status_change
-        self._update_state(ReaderState(ReaderStatus.IDLE, None))
+        self._update_state(ReaderStatus.IDLE)
         self.fake_sleep_secs = fake_sleep_secs
         self.raise_error_odds = raise_error_odds
         self.warm_up_secs = warm_up_secs
@@ -39,9 +38,9 @@ class MockReader:
 
         Also, randomly fails some percentage of the time.
         """
-        self._update_state(ReaderState(ReaderStatus.WARM_UP, None))
+        self._update_state(ReaderStatus.WARM_UP)
         time.sleep(self.warm_up_secs)
-        self._update_state(ReaderState(ReaderStatus.READING, None))
+        self._update_state(ReaderStatus.READING)
         raise_error_roll = random.randint(0, 100)
         if raise_error_roll < self.raise_error_odds:
             raise MockException("Fake error from the reader.")
@@ -61,8 +60,8 @@ class MockReader:
         )
 
         time.sleep(self.fake_sleep_secs)
-        self._update_state(ReaderState(ReaderStatus.IDLE, None))
+        self._update_state(ReaderStatus.IDLE)
         return result
 
-    def _update_state(self, state: ReaderState):
-        self.on_status_change(state.status)
+    def _update_state(self, status: ReaderStatus):
+        self.on_status_change(status)

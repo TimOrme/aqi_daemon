@@ -13,18 +13,6 @@ class ReaderStatus(Enum):
     READING = 3
     ERRORING = 4
 
-
-@dataclass(frozen=True)
-class ReaderState:
-    """State of a reader.
-
-    Used to report status and errors to the user.
-    """
-
-    status: ReaderStatus
-    last_exception: Optional[Exception]
-
-
 @dataclass(frozen=True)
 class AqiRead:
     """A raw read from an AQI device."""
@@ -51,8 +39,4 @@ class Reader(Protocol):
 
     def read(self) -> AqiRead:
         """Read from the device."""
-        pass
-
-    def get_state(self) -> ReaderState:
-        """Get the state of the reader."""
         pass
